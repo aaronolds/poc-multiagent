@@ -1,11 +1,11 @@
 # Product Requirements Document
 ## Multi-Agent Orchestrator Proof of Concept
 
-**Version:** 1.0  
-**Date:** November 12, 2026  
-**Status:** Draft for stakeholder review  
-**Related design:** *Multi-Agent Orchestrator POC: Final Implementation Plan*, November 11, 2026  
-**Implementation authorization:** Not granted. This PRD defines the required POC behavior; engineering begins after approval.
+**Version:** 1.1 | **Date:** November 16, 2026 | **Status:** Approved with infrastructure scope amendment
+
+**Related design:** *Multi-Agent Orchestrator POC: Final Implementation Plan*, version 1.1, November 16, 2026
+
+**Implementation authorization:** Approved. Azure model infrastructure provisioning via Bicep is included; the application remains local.
 
 ---
 
@@ -21,11 +21,11 @@ The three agents are:
 2. **Software Architecture Agent:** Architecture choices, patterns, tradeoffs, and system design.
 3. **C# Coding Agent:** C#/.NET coding, debugging, refactoring, and testing guidance.
 
-This is an evaluation of orchestration behavior, not a production agent platform. V1 delegates a request to **exactly one** specialist. No autonomous discovery of tasks, agent collaboration, external tools, or execution of generated code is required.
+This is an evaluation of orchestration behavior, not a production agent platform. V1 delegates a request to **exactly one** specialist. The effort includes Bicep provisioning for Azure OpenAI and Microsoft Foundry model resources/deployments and local developer access. No autonomous discovery of tasks, agent collaboration, external tools, or execution of generated code is required.
 
 ### 1.2 Problem Statement
 
-A single conversational model does not demonstrate how a reusable agent architecture can direct different task types to purpose-built agents, preserve relevant interactive context, and execute predefined tasks without user intervention. The POC should validate these behaviors before introducing additional agents or enterprise infrastructure.
+A single conversational model does not demonstrate how a reusable agent architecture can direct different task types to purpose-built agents, preserve relevant interactive context, and execute predefined tasks without user intervention. The POC should validate these behaviors, including repeatable setup of its model infrastructure, before introducing additional agents or enterprise infrastructure.
 
 ### 1.3 Product Hypothesis
 
@@ -40,6 +40,7 @@ A simple, centralized orchestrator can route general, architecture, and C# devel
 - **G3.** Prove unattended, interval-based execution of a predefined prompt using the same orchestrator.
 - **G4.** Make each request inspectable through execution outcomes and basic telemetry.
 - **G5.** Keep the POC small enough to modify and extend without refactoring a production platform.
+- **G6.** Provision the model resources and least-privilege local developer access repeatably with Azure Bicep.
 
 ### 2.2 Measurable Success Criteria
 
@@ -52,6 +53,7 @@ A simple, centralized orchestrator can route general, architecture, and C# devel
 | KPI-05 | Session isolation | Scheduled runs never inherit an interactive conversation's history |
 | KPI-06 | Traceability | Every invocation records source, request ID, outcome, selected agent when applicable, and elapsed time |
 | KPI-07 | Failure behavior | Invalid routes, provider failures, scheduled clarification, overlap, and cancellation have controlled, observable outcomes |
+| KPI-08 | Infrastructure reproducibility | Bicep validation/preview and deployment produce a configured model endpoint and deployment accessible to the authorized developer identity |
 
 **Interpretation:** These targets establish POC feasibility; 90% accuracy on 30 cases is not a production reliability claim. Token usage is reported only when supplied by the model provider.
 
@@ -151,6 +153,15 @@ No end-user web interface, role hierarchy, or administration portal is required.
 | FR-19 | Handle model timeouts, cancellation, transient errors, and invalid routing without uncontrolled retries. | Failure tests terminate with a bounded, understandable outcome. |
 | FR-20 | Keep full prompts and responses out of telemetry by default. | Log inspection finds metadata but no full content by default. |
 
+### 6.5 Azure Model Infrastructure
+
+| ID | Requirement | Acceptance evidence |
+|---|---|---|
+| INF-01 | Provision Azure OpenAI and/or Microsoft Foundry resources and model deployments with parameterized Bicep. | A reviewed deployment preview creates the selected resource/project and deployment in the chosen region. |
+| INF-02 | Grant the existing local developer identity the least-privilege roles required to use the selected model endpoint. | Role assignments target the selected resource/project and the configured principal ID; no credentials are committed. |
+| INF-03 | Document Azure CLI/Bicep prerequisites, subscription and region selection, deployment preview, endpoint outputs, access verification, and cleanup. | A developer can follow the setup guide from an Azure login to a verified direct model request. |
+| INF-04 | Use public model endpoints with Entra authentication and RBAC for this local POC. | A local request succeeds without API keys; private networking is not required. |
+
 ## 7. Business Rules and State Model
 
 - **BR-01:** The orchestrator owns routing and delegation; specialists cannot call each other in V1.
@@ -177,6 +188,7 @@ No end-user web interface, role hierarchy, or administration portal is required.
 | NFR-07 | Reliability | Validate routes, bound retries/timeouts, and handle cancellation and scheduled overlaps. |
 | NFR-08 | Data handling | Store scheduled results locally in a Git-ignored directory; do not log full prompt/answer content by default. |
 | NFR-09 | Model portability | Allow independently configured router and specialist model selections; a shared model is acceptable initially. |
+| NFR-10 | Infrastructure as code | Bicep templates are parameterized and repeatable; no credentials or subscription-specific identifiers are committed. |
 
 **Performance note:** No hard latency SLA is imposed for this POC. Execution durations must be measured and reported to inform future sizing.
 
@@ -207,13 +219,15 @@ Interactive sessions are **in memory only** and may be lost on restart. Schedule
 - Local interactive console and in-memory multi-turn context.
 - In-process recurring schedules using predefined prompts.
 - Scheduled result files, diagnostics, and basic automated evaluation.
+- Bicep provisioning for Azure OpenAI and Microsoft Foundry model resources/deployments, existing developer identity RBAC, and local setup/access verification.
 
 ### Explicitly Excluded
 
 - Autonomous/proactive task discovery (previously discussed Option B).
 - Multi-agent chains, collaboration, handoffs, or specialist-to-specialist messaging.
 - MCP servers, external data retrieval, shell/repository write access, and generated-code execution.
-- Web UI, public API, Teams integration, Azure deployment, or application-level Entra authentication.
+- Web UI, public API, Teams integration, or Azure hosting for the console application.
+- Private endpoints/VNet integration, production landing zones, high availability, and production policy controls.
 - Database-backed history, RAG, durable queues, distributed scheduling, cron/calendar schedules, and missed-run recovery.
 - Production SLAs, operational dashboards, approvals, or granular enterprise policy controls.
 
@@ -240,7 +254,7 @@ The routing evaluation set must include **at least 30 labeled cases** across the
 | Milestone | Product capability demonstrated | Exit gate |
 |---|---|---|
 | M0. Review | PRD and linked design accepted | Stakeholders approve scope and defaults; no code before approval. |
-| M1. Foundation | Local host communicates with a configured model | Direct model request works without committed secrets. |
+| M1. Foundation | Model infrastructure is provisioned and the local host communicates with it | Bicep deployment is reviewed, developer access is verified, and a direct model request works without committed secrets. |
 | M2. Specialists | Three agents can respond independently | One representative request succeeds for each. |
 | M3. Orchestration | Requests are routed and dispatched | Valid routing and guarded single-specialist invocation demonstrated. |
 | M4. Interactive continuity | Conversation moves between specialists | Architecture → CSharp → Architecture scenario succeeds. |
@@ -256,8 +270,9 @@ The routing evaluation set must include **at least 30 labeled cases** across the
 | R-03 | In-process schedules stop with the host. | Document as intentional POC behavior; do not promise durable scheduling. |
 | R-04 | Stored scheduled answers may contain sensitive content. | Local Git-ignored output, no secrets in prompts, metadata-only telemetry by default. |
 | R-05 | Long-running scheduled jobs can overlap. | Enforce one active run per job; record skipped occurrences. |
-| D-01 | Access to a configured Azure OpenAI / Microsoft Foundry model endpoint is needed. | Verify credentials and deployment compatibility in M1. |
+| D-01 | Subscription permissions, regional model availability/quota, and a local Azure developer identity are needed to provision and use the model resources. | Parameterize region/model/SKU, preview deployments, and verify identity/RBAC in M1. |
 | D-02 | Scheduler, output, and context stores can remain local for the POC. | Revisit only if a future production requirement is approved. |
+| D-03 | Azure OpenAI and Foundry support different resource/project setup details. | Use provider-specific Bicep branches/modules and expose only provider-neutral endpoint/deployment outputs to the app. |
 
 ## 14. Decision Log and Review Checklist
 
@@ -269,12 +284,15 @@ The routing evaluation set must include **at least 30 labeled cases** across the
 | Interactive and scheduled invocation through one pipeline | Confirmed |
 | Scheduled predefined prompt (Option A), not autonomous analysis (Option B) | Confirmed |
 | .NET 10, Microsoft Agent Framework, console UI, local in-process scheduler | Proposed defaults in related plan; ratified when this PRD is approved |
+| Azure infrastructure as code | Azure Bicep; support Azure OpenAI and Microsoft Foundry, provisioning either or both | Approved November 16, 2026 |
+| Model access | Existing developer identity with least-privilege RBAC; public endpoint with Entra authentication | Approved November 16, 2026 |
+| Local setup | Azure CLI/Bicep prerequisites, deployment preview, access verification and cleanup documented | Approved November 16, 2026 |
 | Interval-based schedule, no cron or missed-run catch-up | Proposed POC boundary |
 | Local result files and in-memory interactive sessions | Proposed POC boundary |
 
-**Review approval checklist:** Confirm business goal and POC boundaries; agree to P0 user stories and 90%/30-case evaluation target; accept scheduled-query semantics and local data handling; approve proposed technology and hosting defaults; authorize M1 implementation separately.
+**Review approval checklist:** Confirm business goal and POC boundaries; agree to P0 user stories and 90%/30-case evaluation target; accept scheduled-query semantics and local data handling; approve proposed technology, infrastructure provisioning, identity/RBAC, and local endpoint defaults.
 
-**Final approval status:** Pending. This PRD is suitable for implementation planning, but it is not an instruction to begin writing application code.
+**Final approval status:** Approved. The infrastructure amendment was explicitly selected on November 16, 2026: Azure Bicep, support for Azure OpenAI and Microsoft Foundry, model resource/deployment provisioning, developer identity/RBAC, local setup/access verification, and public Entra-authenticated endpoints.
 
 ## 15. Supporting References
 

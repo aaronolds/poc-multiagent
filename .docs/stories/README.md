@@ -1,6 +1,6 @@
 # Implementation stories
 
-These stories decompose the [final implementation plan](../multi-agent-orchestrator-final-plan.md#12-implementation-milestones-and-exit-gates) and [PRD](../multi-agent-orchestrator-prd.md). They are planning artifacts, not implementation authorization. Proposed defaults remain subject to approval.
+These stories decompose the [final implementation plan](../multi-agent-orchestrator-final-plan.md#12-implementation-milestones-and-exit-gates) and [PRD](../multi-agent-orchestrator-prd.md). Implementation authorization and approved defaults are recorded in Phase 0 of the [progress tracker](PROGRESS.md).
 
 Track story completion and milestone exit gates in the [progress tracker](PROGRESS.md).
 
@@ -9,7 +9,7 @@ Complete and demonstrate each phase's exit gate before starting the next. Story 
 | Phase | Stories | Exit gate |
 |---|---|---|
 | 0. Approve plan | [S00-01](phase-0-approval/S00-01-approve-plan.md) | Stakeholders approve the plan, scope, and defaults and authorize implementation; no application code beforehand. |
-| 1. Foundation | [S01-01](phase-1-foundation/S01-01-create-host.md), [S01-02](phase-1-foundation/S01-02-connect-model.md) | One direct agent/model request works locally without committed secrets. |
+| 1. Foundation | [S01-01](phase-1-foundation/S01-01-create-host.md), [S01-02](phase-1-foundation/S01-02-provision-model-infrastructure.md), [S01-03](phase-1-foundation/S01-03-connect-model.md) | Azure model resources and developer access are provisioned; one direct model request works locally without committed secrets. |
 | 2. Specialists | [S02-01](phase-2-specialists/S02-01-register-specialists.md) | Each of the three specialists handles a direct representative request. |
 | 3. Orchestrator | [S03-01](phase-3-orchestrator/S03-01-execution-contract.md), [S03-02](phase-3-orchestrator/S03-02-route-requests.md), [S03-03](phase-3-orchestrator/S03-03-dispatch-results.md) | User prompts route to exactly one appropriate registered specialist; invalid routes fail closed. |
 | 4. Interactive context | [S04-01](phase-4-interactive-context/S04-01-session-history.md), [S04-02](phase-4-interactive-context/S04-02-console-conversation.md) | Architecture → CSharp → Architecture follow-up works with relevant context. |

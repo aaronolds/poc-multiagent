@@ -6,18 +6,19 @@ Check a milestone's exit gate only after all its stories are complete and the st
 
 ## Phase 0: Approve plan
 
-- [ ] [S00-01: Approve the POC plan](phase-0-approval/S00-01-approve-plan.md)
-- [ ] **Exit gate:** Stakeholders approve the plan, scope, and defaults and authorize implementation; no application code beforehand.
+- [x] [S00-01: Approve the POC plan](phase-0-approval/S00-01-approve-plan.md)
+- [x] **Exit gate:** Stakeholders approve the plan, scope, and defaults and authorize implementation; no application code beforehand.
 
-**Notes / evidence / date:** —
+**Notes / evidence / date:** Stakeholder approved the plan and authorized implementation in the Copilot session on 2026-11-16. Scope amendment also approved: Bicep provisioning for Azure OpenAI and Microsoft Foundry, model deployments, existing developer identity/RBAC, local setup/access verification, and public Entra-authenticated endpoints.
 
 ## Phase 1: Foundation
 
-- [ ] [S01-01: Create the local host and configuration](phase-1-foundation/S01-01-create-host.md)
-- [ ] [S01-02: Verify a direct model request](phase-1-foundation/S01-02-connect-model.md)
-- [ ] **Exit gate:** One direct agent/model request works locally without committed secrets.
+- [x] [S01-01: Create the local host and configuration](phase-1-foundation/S01-01-create-host.md)
+- [ ] [S01-02: Provision Azure model infrastructure and developer access](phase-1-foundation/S01-02-provision-model-infrastructure.md)
+- [ ] [S01-03: Verify a direct model request](phase-1-foundation/S01-03-connect-model.md)
+- [ ] **Exit gate:** Selected Azure model resources are provisioned, developer access is verified, and one direct model request works locally without committed secrets.
 
-**Notes / evidence / date:** —
+**Notes / evidence / date:** S01-01 complete: .NET 10 Generic Host, independently configurable router/specialist models, Azure developer identity, pinned packages, and test project are in place. `dotnet test MultiAgentOrchestrator.sln` passed (5 tests, 2026-11-16). S01-02 is in progress: `infra/main.bicep` provisions either or both providers, model deployments, and least-privilege developer inference roles; `infra/README.md` documents selection, preview, deployment, verification, and cleanup. `az bicep build`, `az bicep lint`, and `az bicep build-params` passed (2026-11-16). No Azure resources have been deployed; deployment awaits an explicit subscription, region/model selection, and cost review. S01-03 remains pending a confirmed deployment and authenticated direct request; no live provider call has been made.
 
 ## Phase 2: Specialists
 

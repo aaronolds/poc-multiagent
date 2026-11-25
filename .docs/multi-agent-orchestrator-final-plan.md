@@ -1,8 +1,6 @@
 # Multi-Agent Orchestrator POC: Final Implementation Plan
 
-**Version:** 1.0 (final design proposal)  
-**Date:** November 11, 2026  
-**Status:** Ready for review; implementation is **not** authorized until approved  
+**Version:** 1.1 | **Date:** November 16, 2026 | **Status:** Approved for implementation; infrastructure scope amendment recorded November 16, 2026
 **Target platform:** .NET 10 / C#  
 **Agent framework:** Microsoft Agent Framework (.NET)
 
@@ -11,6 +9,8 @@
 ## 1. Executive summary
 
 Build a **local proof of concept (POC)** with a centralized orchestrator that receives a prompt, classifies its intent, delegates it to exactly one of three specialist agents, and returns or stores the specialist's response.
+
+The effort includes repeatable Azure model-infrastructure provisioning with Bicep. It supports Azure OpenAI and Microsoft Foundry, provisions model deployments and the selected local developer's least-privilege access, and leaves the application itself running locally.
 
 The orchestrator can be invoked from **two entry points**:
 
@@ -38,10 +38,14 @@ Both entry points invoke the **same orchestrator implementation** and the same t
 | Invocation modes | Interactive and scheduled | **Agreed** |
 | Scheduled behavior | Execute a predefined configured prompt (Option A) | **Agreed** |
 | Shared execution | Both invocation modes use the same orchestrator | **Agreed** |
+| Infrastructure as code | Azure Bicep | **Agreed** |
+| Model infrastructure | Support Azure OpenAI and Microsoft Foundry; provision either or both by parameters | **Agreed** |
+| Developer access | Existing Azure developer identity with least-privilege RBAC; no secrets in source | **Agreed** |
+| Local connectivity | Public model endpoint with Entra authentication and RBAC | **Agreed** |
 | Language/runtime | C# / .NET 10 | Proposed and consistent with prior design |
 | Agent SDK | Microsoft Agent Framework | Proposed and consistent with prior design |
 | First interface | Local console | Proposed default |
-| Model provider | Azure OpenAI / Microsoft Foundry, selected by configuration | Proposed default |
+| Model provider | Azure OpenAI and Microsoft Foundry, selected by configuration | **Agreed** |
 | Scheduler | In-process .NET `BackgroundService` | Proposed default |
 | Schedule syntax | Per-job recurring interval in minutes | Proposed default |
 | Scheduler persistence | No recovery of runs missed while application is stopped | Proposed default |
@@ -50,7 +54,7 @@ Both entry points invoke the **same orchestrator implementation** and the same t
 | Scheduled results | Local files, with one result record per run | Proposed default |
 | Telemetry | OpenTelemetry + structured application logs | Proposed default |
 
-**Approval rule:** Proposed defaults become implementation decisions when this final plan is approved. They do not require separate upfront questions to begin the POC.
+**Approval rule:** Proposed defaults become implementation decisions when this plan is approved. The infrastructure amendment, including Bicep, both provider options, developer RBAC, and public Entra-authenticated endpoints for local connectivity, was approved on November 16, 2026.
 
 ## 3. Architecture
 
@@ -241,9 +245,13 @@ Default local destination: `output/scheduled/` with one machine-readable result 
 | Host | .NET Generic Host with console loop and hosted scheduling worker |
 | Authentication | Developer Azure identity for local testing; no credentials in source control |
 | Model parameters | Deployment names, endpoint, timeout, maximum output and retry budget in configuration |
+| Azure infrastructure | Parameterized Bicep provisions Azure OpenAI and/or Microsoft Foundry resources, model deployments, and least-privilege role assignments for the existing developer identity |
+| Local access | Azure CLI/Bicep prerequisites, subscription selection, deployment preview, endpoint outputs, and identity access verification are documented |
 | External tools | None in V1 |
 
 Do not assume all framework add-on hosting packages are stable. The **core .NET Agent Framework SDK is GA**, while some hosting integrations remain prerelease. Pin specific package versions during implementation and verify compatibility with chosen Foundry/ Azure OpenAI endpoints. No HTTP agent-hosting package is needed for this console POC.
+
+The Azure resources are reached through public service endpoints using Entra authentication and RBAC. Private networking, private endpoints, and deployment of the console application into Azure are not part of this POC.
 
 ## 9. Observability and operational safeguards
 
@@ -304,6 +312,8 @@ Use a request correlation ID across the entry point, router, and selected specia
 
 ```text
 multi-agent-orchestrator/
+  infra/
+    bicep/                        # Azure OpenAI / Foundry resources, deployments, and RBAC
   src/
     Orchestrator.Poc/                 # .NET 10 Generic Host, console, scheduler, configuration
       Agents/                       # General, Architecture, and CSharp instructions
@@ -329,7 +339,7 @@ Start with one runtime project and one test project. Split into additional class
 | Phase | Work | Completion criterion |
 |---|---|---|
 | **0. Approve plan** | Review this design and defaults | Approval received; **no code beforehand** |
-| **1. Foundation** | Generic Host, model configuration, DI, secret handling | One direct agent/model request works locally |
+| **1. Foundation** | Generic Host, model configuration, Bicep provisioning, developer RBAC, local access verification | Selected Azure model resource/deployment is provisioned, the developer identity can access it, and one direct model request works locally |
 | **2. Specialists** | Create three agent instructions and registration | Each handles a direct representative request |
 | **3. Orchestrator** | Structured router, route validation, dispatch, result contract | User prompts route to exactly one appropriate agent |
 | **4. Interactive context** | In-memory sessions and pertinent conversation history | Cross-domain follow-up works correctly |
@@ -343,7 +353,8 @@ Start with one runtime project and one test project. Split into additional class
 - Multi-agent collaboration, sequential agent chains, handoffs, planning, or autonomous prompt generation
 - Proactive information scanning and action recommendation (the previously discussed Option B)
 - MCP servers, repository access, file editing by agents, and actual code execution
-- ASP.NET Core APIs, Teams integration, browser UI, and Azure deployment
+- ASP.NET Core APIs, Teams integration, browser UI, and Azure hosting for the console application
+- Private networking/private endpoints, production landing zones, and high availability
 - Entra ID authentication for an application endpoint
 - Durable queueing, distributed coordination, missed-run replay, cron/calendar schedules
 - Database-backed chat memory, long-term knowledge, RAG, and vector databases
@@ -351,14 +362,15 @@ Start with one runtime project and one test project. Split into additional class
 
 ## 14. POC demonstration script
 
-1. Start the application and verify the configured model endpoint.
-2. Submit **"What is Chesterton's Fence?"** in the console; verify `General` handles it.
-3. Submit **"Design a resilient event-driven order processing service in Azure."**; verify `Architecture` handles it.
-4. Submit **"Now implement the message consumer in C# for .NET 10."**; verify `CSharp` handles it and receives relevant architecture context.
-5. Enable a scheduled job containing **"Describe one important C# async/await best practice."** at a short demonstration interval.
-6. Keep the application running; verify the scheduled prompt is classified, answered by `CSharp`, and saved in `output/scheduled/`.
-7. Check diagnostics and confirm `Source=Scheduled`, `JobId`, selected agent, model calls, elapsed time, and available token usage.
-8. Show that scheduled results do not contain unrelated interactive-session history.
+1. Select the Azure subscription and region; review the Bicep deployment preview, provision the chosen Azure OpenAI and/or Foundry model resource/deployment, and verify developer RBAC.
+2. Start the application and verify the configured model endpoint.
+3. Submit **"What is Chesterton's Fence?"** in the console; verify `General` handles it.
+4. Submit **"Design a resilient event-driven order processing service in Azure."**; verify `Architecture` handles it.
+5. Submit **"Now implement the message consumer in C# for .NET 10."**; verify `CSharp` handles it and receives relevant architecture context.
+6. Enable a scheduled job containing **"Describe one important C# async/await best practice."** at a short demonstration interval.
+7. Keep the application running; verify the scheduled prompt is classified, answered by `CSharp`, and saved in `output/scheduled/`.
+8. Check diagnostics and confirm `Source=Scheduled`, `JobId`, selected agent, model calls, elapsed time, and available token usage.
+9. Show that scheduled results do not contain unrelated interactive-session history.
 
 ## 15. References and implementation cautions
 
@@ -369,7 +381,9 @@ Start with one runtime project and one test project. Split into additional class
 - Agent Framework .NET samples: https://github.com/microsoft/agent-framework
 - Self-hosting and package maturity: https://learn.microsoft.com/en-us/agent-framework/hosting/self-hosting
 - .NET hosted service guidance: https://learn.microsoft.com/en-us/dotnet/core/extensions/timer-service
+- Microsoft Foundry Bicep resource deployment: https://learn.microsoft.com/en-us/azure/foundry/how-to/create-resource-template
+- Microsoft Foundry role-based access control: https://learn.microsoft.com/en-us/azure/foundry/concepts/rbac-foundry
 
 ---
 
-**Implementation status:** Planning only. No application source code has been created as part of this final-plan revision. Implementation begins only after explicit user approval.
+**Implementation status (November 16, 2026):** Phase 1 host/configuration story S01-01 is complete. Infrastructure provisioning (S01-02) is the next pending story; live model verification follows it. The approved scope amendment is recorded in `.docs/stories/PROGRESS.md`.
