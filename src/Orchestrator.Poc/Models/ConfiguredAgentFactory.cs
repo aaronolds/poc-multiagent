@@ -12,22 +12,24 @@ public sealed class ConfiguredAgentFactory : IModelAgentFactory
 {
     private const string AzureModelScope = "https://ai.azure.com/.default";
 
-    public AIAgent Create(ModelSettings settings)
+    public AIAgent Create(ModelSettings settings, string instructions, string name)
     {
         var provider = Enum.Parse<ModelProvider>(settings.Provider, ignoreCase: true);
         var credential = new DefaultAzureCredential();
 
         return provider switch
         {
-            ModelProvider.AzureOpenAI => CreateAzureOpenAIClient(settings, credential),
-            ModelProvider.Foundry => CreateFoundryClient(settings, credential),
+            ModelProvider.AzureOpenAI => CreateAzureOpenAIClient(settings, credential, instructions, name),
+            ModelProvider.Foundry => CreateFoundryClient(settings, credential, instructions, name),
             _ => throw new InvalidOperationException($"Unsupported model provider: {settings.Provider}.")
         };
     }
 
     private static AIAgent CreateAzureOpenAIClient(
         ModelSettings settings,
-        DefaultAzureCredential credential)
+        DefaultAzureCredential credential,
+        string instructions,
+        string name)
     {
         // The Azure OpenAI v1 bearer-token constructor is currently marked as an evaluation API.
 #pragma warning disable OPENAI001
@@ -38,20 +40,22 @@ public sealed class ConfiguredAgentFactory : IModelAgentFactory
 #pragma warning restore OPENAI001
         return new ChatClientAgent(
             client.GetChatClient(settings.DeploymentName).AsIChatClient(),
-            instructions: "You are a helpful assistant.",
-            name: "DirectModel");
+            instructions: instructions,
+            name: name);
     }
 
     private static AIAgent CreateFoundryClient(
         ModelSettings settings,
-        DefaultAzureCredential credential)
+        DefaultAzureCredential credential,
+        string instructions,
+        string name)
     {
         var projectClient = new AIProjectClient(new Uri(settings.Endpoint), credential);
 
         return projectClient.AsAIAgent(
             model: settings.DeploymentName,
-            instructions: "You are a helpful assistant.",
-            name: "DirectModel");
+            instructions: instructions,
+            name: name);
     }
 
     private static Uri GetAzureOpenAIEndpoint(string endpoint)

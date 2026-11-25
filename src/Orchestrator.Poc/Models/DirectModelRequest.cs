@@ -21,7 +21,7 @@ public sealed class DirectModelRequest(IModelAgentFactory agentFactory)
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        AIAgent agent = agentFactory.Create(settings);
+        AIAgent agent = agentFactory.Create(settings, "You are a helpful assistant.", "DirectModel");
         var runOptions = new ChatClientAgentRunOptions(
             new ChatOptions { MaxOutputTokens = settings.MaxOutputTokens });
 

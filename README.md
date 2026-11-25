@@ -4,7 +4,7 @@ This local .NET 10 console POC uses Microsoft Agent Framework. The approved scop
 
 ## Delivery order
 
-Complete application code, infrastructure templates, and offline tests in Phases 1-6 before deploying Azure resources. Deterministic fake model clients support offline implementation checks; they do not establish live model quality or routing accuracy. Final Phase 7 covers deployment approval, provisioning, developer access, direct live verification, the real routing evaluation, and the end-to-end demonstration. Phase 1 foundation and offline model test support are complete; Phase 2 specialists are next.
+Complete application code, infrastructure templates, and offline tests in Phases 1-6 before deploying Azure resources. Deterministic fake model clients support offline implementation checks; they do not establish live model quality or routing accuracy. Final Phase 7 covers deployment approval, provisioning, developer access, direct live verification, the real routing evaluation, and the end-to-end demonstration. Phase 1 foundation and Phase 2 specialists are complete; Phase 3 orchestration is next.
 
 ## Requirements
 
@@ -45,6 +45,8 @@ dotnet test MultiAgentOrchestrator.slnx
 ```
 
 The tests replace `IModelAgentFactory` with a `ChatClientAgent` backed by a scripted `IChatClient`, then exercise the production `DirectModelRequest` path. They capture instructions, messages/context, and output limits; script responses and provider failures; and verify retry bounds, per-attempt timeouts, caller cancellation, invalid configuration, and sanitized console errors. These fakes live only in the test project and need no Azure endpoint, login, or credentials.
+
+The host also registers a fixed `SpecialistRegistry` containing exactly `General`, `Architecture`, and `CSharp`. Each uses the configured specialist model with distinct domain instructions and a shared orchestrator-only dispatch policy, with no external tools. Offline representative and adversarial requests verify instruction/prompt forwarding, scripted responses, and the tool-free boundary; they do not prove live answer quality or model compliance. Console routing through this registry is implemented in Phase 3; the current console still sends a direct request.
 
 Validate Bicep and the example parameters with the [offline infrastructure commands](infra/README.md#offline-preparation-phases-1-6). Offline checks do not verify live authentication, provider SDK/service compatibility, answer quality, or routing accuracy; those remain Phase 7 acceptance requirements.
 

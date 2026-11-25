@@ -5,5 +5,5 @@ namespace Orchestrator.Poc.Models;
 
 public interface IModelAgentFactory
 {
-    AIAgent Create(ModelSettings settings);
+    AIAgent Create(ModelSettings settings, string instructions, string name);
 }

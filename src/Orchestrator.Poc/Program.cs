@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Orchestrator.Poc.Agents;
 using Orchestrator.Poc.Configuration;
 using Orchestrator.Poc.Models;
 
@@ -12,6 +13,7 @@ builder.Services
 builder.Services.AddSingleton<IValidateOptions<ModelOptions>, ModelOptionsValidator>();
 builder.Services.AddSingleton<IModelAgentFactory, ConfiguredAgentFactory>();
 builder.Services.AddSingleton<DirectModelRequest>();
+builder.Services.AddSingleton<SpecialistRegistry>();
 
 using IHost host = builder.Build();
 
