@@ -9,5 +9,7 @@
 - Malformed structured output is retried at most once; continued failure returns a controlled `Failed` result with no specialist invocation.
 - Genuine ambiguity returns `ClarificationRequired` with no specialist invocation; a scheduled request never waits for a person.
 
+**Verification:** Phase 3 uses scripted fake model outputs to verify routing instructions, prompt/context forwarding, schema validation, retries, and controlled outcomes. Correct intent classification by the real model is verified in the Phase 7 live evaluation, not inferred from fake decisions.
+
 **Dependencies:** S03-01.  
 **Traceability:** PRD FR-03, FR-05, FR-07; plan section 5.

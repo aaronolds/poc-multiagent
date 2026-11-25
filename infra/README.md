@@ -2,9 +2,21 @@
 
 `main.bicep` provisions Azure OpenAI, Microsoft Foundry, or both in an existing resource group. It creates model deployments and grants the selected existing developer user only the model-invocation role: **Cognitive Services OpenAI User** on the Azure OpenAI resource and/or **Foundry User** on the Foundry project. Both providers use public endpoints, Microsoft Entra authentication, and disabled local/key authentication.
 
-No Azure resources are deployed by this repository's setup instructions. Review the model, region, quota, pricing, and deployment preview before choosing to deploy. A Bicep `what-if` preview is not a price quote and cannot guarantee model availability or quota.
+No Azure resources have been deployed. Prepare templates and validate them offline during implementation; run the Azure resource-creation, preview, deployment, and live verification commands below only in final Phase 7, after application code and offline checks are complete. Review current model availability, region, quota, pricing, and the deployment preview and obtain explicit approval before deploying. A Bicep `what-if` preview is not a price quote and cannot guarantee model availability or quota.
 
-## Prerequisites
+## Offline preparation (Phases 1-6)
+
+Validate the templates and example parameters without an Azure deployment:
+
+```sh
+az bicep build --file infra/main.bicep --stdout > /dev/null
+az bicep lint --file infra/main.bicep
+az bicep build-params --file infra/parameters.example.bicepparam --stdout > /dev/null
+```
+
+Prepare local parameters and setup instructions, but defer Azure write operations and live access checks until Phase 7. Earlier model selections and cost estimates must be rechecked then.
+
+## Deployment prerequisites (Phase 7)
 
 - Azure CLI with Bicep support (`az bicep version`), and the .NET 10 SDK.
 - An Azure subscription and permission to create Cognitive Services resources/model deployments and role assignments at the target scopes. Role assignments require permissions such as Owner or User Access Administrator.
@@ -21,7 +33,7 @@ az account show --query '{subscription:id, name:name, tenant:tenantId}' --output
 
 Choose a region after checking that the selected model/version and deployment SKU are offered there and that the subscription has sufficient quota. Use the Microsoft Foundry model catalog and the Azure pricing page to review availability and expected charges. Model deployment costs depend on the selected model, SKU, capacity, and usage; capacity units and billing behavior differ across deployment SKUs.
 
-## Configure and preview
+## Configure and preview (Phase 7)
 
 Create a dedicated resource group in the selected subscription and region. Creating a resource group does not deploy model resources:
 
@@ -51,9 +63,9 @@ az deployment group what-if \
 
 Confirm the resource names, location, model formats/names/versions, SKUs, capacity, and role assignment scopes. Separately review current Azure pricing and quota; `what-if` does not report costs. Do not proceed unless the intended subscription and expected charges are acceptable.
 
-## Deploy and verify
+## Deploy and verify (Phase 7)
 
-Only after reviewing the preview and costs, deploy using the same parameters:
+Only after Phase 6 code readiness and explicit approval of the preview and current costs, deploy using the same parameters:
 
 ```sh
 az deployment group create \

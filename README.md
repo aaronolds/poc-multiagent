@@ -2,16 +2,20 @@
 
 This local .NET 10 console POC uses Microsoft Agent Framework. The approved scope includes Bicep provisioning for Azure OpenAI and Microsoft Foundry model resources and developer access. The design and milestone checklist are in [`.docs/`](.docs/), with current implementation status in [`.docs/stories/PROGRESS.md`](.docs/stories/PROGRESS.md).
 
+## Delivery order
+
+Complete application code, infrastructure templates, and offline tests in Phases 1-6 before deploying Azure resources. Deterministic fake model clients support offline implementation checks; they do not establish live model quality or routing accuracy. Final Phase 7 covers deployment approval, provisioning, developer access, direct live verification, the real routing evaluation, and the end-to-end demonstration. Fake model test support is planned, not yet implemented.
+
 ## Requirements
 
 - .NET 10 SDK
 - Azure CLI and Bicep
-- An Azure subscription with permission to create model resources/deployments and RBAC assignments
-- An Azure developer identity available to `DefaultAzureCredential` (for example, `az login`)
+- For Phase 7 deployment only: an Azure subscription with permission to create model resources/deployments and RBAC assignments
+- For Phase 7 live verification only: an Azure developer identity available to `DefaultAzureCredential` (for example, `az login`)
 
 ## Infrastructure status
 
-Parameterized Bicep templates for Azure OpenAI and Microsoft Foundry are in [`infra/`](infra/README.md). They have not been deployed; select a subscription, region, and available model/SKU, then review the deployment preview and pricing before creating resources. See [S01-02](.docs/stories/phase-1-foundation/S01-02-provision-model-infrastructure.md) for the acceptance criteria. No pre-existing model endpoint is assumed.
+Parameterized Bicep templates for Azure OpenAI and Microsoft Foundry are in [`infra/`](infra/README.md). They have not been deployed. Deployment is deferred to Phase 7, after code and offline verification are complete; recheck the selected subscription, region, model/SKU availability, and pricing and approve the deployment preview before creating resources. See [S01-02](.docs/stories/phase-7-deployment/S01-02-provision-model-infrastructure.md) for the acceptance criteria. No pre-existing model endpoint is assumed.
 
 ## Configure
 

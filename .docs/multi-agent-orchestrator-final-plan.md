@@ -1,6 +1,6 @@
 # Multi-Agent Orchestrator POC: Final Implementation Plan
 
-**Version:** 1.1 | **Date:** November 16, 2026 | **Status:** Approved for implementation; infrastructure scope amendment recorded November 16, 2026
+**Version:** 1.2 | **Date:** November 25, 2026 | **Status:** Approved for implementation; code-first sequencing amendment approved November 25, 2026
 **Target platform:** .NET 10 / C#  
 **Agent framework:** Microsoft Agent Framework (.NET)
 
@@ -11,6 +11,8 @@
 Build a **local proof of concept (POC)** with a centralized orchestrator that receives a prompt, classifies its intent, delegates it to exactly one of three specialist agents, and returns or stores the specialist's response.
 
 The effort includes repeatable Azure model-infrastructure provisioning with Bicep. It supports Azure OpenAI and Microsoft Foundry, provisions model deployments and the selected local developer's least-privilege access, and leaves the application itself running locally.
+
+**Delivery order:** Complete the application code, infrastructure templates, and offline verification before deploying Azure resources. Deployment, developer access verification, live routing evaluation, and the end-to-end demonstration occur in the final phase.
 
 The orchestrator can be invoked from **two entry points**:
 
@@ -42,6 +44,7 @@ Both entry points invoke the **same orchestrator implementation** and the same t
 | Model infrastructure | Support Azure OpenAI and Microsoft Foundry; provision either or both by parameters | **Agreed** |
 | Developer access | Existing Azure developer identity with least-privilege RBAC; no secrets in source | **Agreed** |
 | Local connectivity | Public model endpoint with Entra authentication and RBAC | **Agreed** |
+| Delivery sequencing | Complete code and offline verification first; deploy and verify live behavior in final Phase 7 | **Agreed November 25, 2026** |
 | Language/runtime | C# / .NET 10 | Proposed and consistent with prior design |
 | Agent SDK | Microsoft Agent Framework | Proposed and consistent with prior design |
 | First interface | Local console | Proposed default |
@@ -54,7 +57,7 @@ Both entry points invoke the **same orchestrator implementation** and the same t
 | Scheduled results | Local files, with one result record per run | Proposed default |
 | Telemetry | OpenTelemetry + structured application logs | Proposed default |
 
-**Approval rule:** Proposed defaults become implementation decisions when this plan is approved. The infrastructure amendment, including Bicep, both provider options, developer RBAC, and public Entra-authenticated endpoints for local connectivity, was approved on November 16, 2026.
+**Approval rule:** Proposed defaults become implementation decisions when this plan is approved. The infrastructure amendment, including Bicep, both provider options, developer RBAC, and public Entra-authenticated endpoints for local connectivity, was approved on November 16, 2026. On November 25, 2026, the stakeholder approved completing code before deployment; the revised phase gates below supersede the deployment-first sequence.
 
 ## 3. Architecture
 
@@ -279,6 +282,12 @@ Use a request correlation ID across the entry point, router, and selected specia
 
 ## 10. Test strategy and measurable acceptance criteria
 
+### Offline implementation versus live acceptance
+
+Phases 1-6 use deterministic fake model clients at the same model/agent boundaries used by the Azure providers. They require no deployed endpoint or Azure login. Verify instructions and context passed to each agent, structured-route validation, dispatch counts, scheduling, persistence, diagnostics, and failure behavior without real inference. Fakes are test support, not a replacement for the configured Azure providers or evidence of model answer quality.
+
+Build the labeled routing dataset and evaluation runner before deployment. Scripted routing results verify the runner and orchestration mechanics only; they do not establish the 90% routing-accuracy target. Phase 7 must exercise the configured live model, verify authentication and SDK compatibility, run the real routing evaluation, and demonstrate the complete POC. Offline completion does not satisfy those final acceptance gates.
+
 ### Test classes
 
 | Area | Test cases | Expected behavior |
@@ -339,14 +348,15 @@ Start with one runtime project and one test project. Split into additional class
 | Phase | Work | Completion criterion |
 |---|---|---|
 | **0. Approve plan** | Review this design and defaults | Approval received; **no code beforehand** |
-| **1. Foundation** | Generic Host, model configuration, Bicep provisioning, developer RBAC, local access verification | Selected Azure model resource/deployment is provisioned, the developer identity can access it, and one direct model request works locally |
-| **2. Specialists** | Create three agent instructions and registration | Each handles a direct representative request |
-| **3. Orchestrator** | Structured router, route validation, dispatch, result contract | User prompts route to exactly one appropriate agent |
-| **4. Interactive context** | In-memory sessions and pertinent conversation history | Cross-domain follow-up works correctly |
-| **5. Scheduled prompts** | BackgroundService, job configuration, job overlap handling, result persistence | Configured interval successfully executes and saves a result |
-| **6. Diagnostics and evaluation** | Logs, spans, usage, test dataset and failure tests | Acceptance criteria pass; demonstration reproducible |
+| **1. Foundation** | Generic Host, model configuration, direct-request code, fake model test support, Bicep templates and setup docs | Host/configuration and direct requests are verified offline; Bicep templates validate without deployment |
+| **2. Specialists** | Create three agent instructions and registration | Offline tests exercise representative requests and verify each agent's instructions and prompt forwarding |
+| **3. Orchestrator** | Structured router, route validation, dispatch, result contract | Offline tests dispatch exactly one registered specialist for scripted valid routes and fail closed for invalid routes |
+| **4. Interactive context** | In-memory sessions and pertinent conversation history | Offline Architecture -> CSharp -> Architecture flow verifies relevant context forwarding and session isolation |
+| **5. Scheduled prompts** | BackgroundService, job configuration, job overlap handling, result persistence | Offline interval execution saves a result; isolation and overlap behavior are verified |
+| **6. Diagnostics and offline evaluation** | Logs, spans, usage handling, labeled dataset, evaluation runner, failure tests, and demonstration instructions | Application code and infrastructure templates are complete; offline tests pass and live evaluation/demonstration commands are ready |
+| **7. Deployment and live acceptance** | Review current availability/pricing and deployment preview; deploy model resources and RBAC; verify direct access; run live evaluation and demonstration | Live routing achieves at least 90% across at least 30 labeled cases; infrastructure and all POC acceptance gates pass |
 
-**Stop gate after each phase:** Demonstrate the phase's exit criterion before adding the next. Avoid extra functionality until core POC behavior is verified.
+**Stop gate after each phase:** Demonstrate the listed exit criterion before adding the next. Phases 1-6 have offline gates, not deployment or live-inference prerequisites. Only after Phase 6 code readiness may Phase 7 deployment begin, with explicit approval of the deployment preview and current costs. Avoid extra functionality until core POC behavior is verified.
 
 ## 13. Intentionally out of scope
 
@@ -361,6 +371,8 @@ Start with one runtime project and one test project. Split into additional class
 - Production SLAs, complex policy enforcement, and cost analytics dashboards
 
 ## 14. POC demonstration script
+
+Prepare these commands during Phase 6, but deploy and execute the live demonstration only in Phase 7 after all code and offline checks are complete. Recheck regional model availability, quota, and pricing at that time; earlier selections and estimates are not deployment approval.
 
 1. Select the Azure subscription and region; review the Bicep deployment preview, provision the chosen Azure OpenAI and/or Foundry model resource/deployment, and verify developer RBAC.
 2. Start the application and verify the configured model endpoint.
@@ -386,4 +398,4 @@ Start with one runtime project and one test project. Split into additional class
 
 ---
 
-**Implementation status (November 16, 2026):** Phase 1 host/configuration story S01-01 is complete. Infrastructure provisioning (S01-02) is the next pending story; live model verification follows it. The approved scope amendment is recorded in `.docs/stories/PROGRESS.md`.
+**Implementation status (November 25, 2026):** Phase 1 host/configuration story S01-01 is complete. Direct-request code and Bicep templates exist; offline model test support and verification (S01-04) are the next foundation work. Azure deployment (S01-02), direct live verification (S01-03), and final demonstration (S06-04) are deferred to Phase 7. No Azure resources have been deployed. The approved sequencing amendment and evidence are recorded in `.docs/stories/PROGRESS.md`.

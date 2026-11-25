@@ -1,11 +1,13 @@
 # Product Requirements Document
 ## Multi-Agent Orchestrator Proof of Concept
 
-**Version:** 1.1 | **Date:** November 16, 2026 | **Status:** Approved with infrastructure scope amendment
+**Version:** 1.2 | **Date:** November 25, 2026 | **Status:** Approved with infrastructure scope and code-first sequencing amendments
 
-**Related design:** *Multi-Agent Orchestrator POC: Final Implementation Plan*, version 1.1, November 16, 2026
+**Related design:** *Multi-Agent Orchestrator POC: Final Implementation Plan*, version 1.2, November 25, 2026
 
-**Implementation authorization:** Approved. Azure model infrastructure provisioning via Bicep is included; the application remains local.
+**Implementation authorization:** Approved. Azure model infrastructure provisioning via Bicep is included; the application remains local. Complete code and offline verification before deployment; live verification occurs in final milestone M7.
+
+**Document authority:** This Markdown PRD is the current source of truth. The companion `.docx` is retained as an earlier export, not the current delivery plan.
 
 ---
 
@@ -251,15 +253,18 @@ The routing evaluation set must include **at least 30 labeled cases** across the
 
 ## 12. Delivery Milestones and Exit Gates
 
+Milestones M1-M6 are implementation gates verified with deterministic fake model clients; no deployed endpoint or Azure login is required. Fakes verify application mechanics and context/instruction forwarding, not model answer quality or routing accuracy. The live KPI targets, infrastructure acceptance, and final demonstration remain mandatory in M7. Deployment cannot begin until application code, infrastructure templates, offline tests, and live evaluation/demonstration instructions are complete.
+
 | Milestone | Product capability demonstrated | Exit gate |
 |---|---|---|
 | M0. Review | PRD and linked design accepted | Stakeholders approve scope and defaults; no code before approval. |
-| M1. Foundation | Model infrastructure is provisioned and the local host communicates with it | Bicep deployment is reviewed, developer access is verified, and a direct model request works without committed secrets. |
-| M2. Specialists | Three agents can respond independently | One representative request succeeds for each. |
-| M3. Orchestration | Requests are routed and dispatched | Valid routing and guarded single-specialist invocation demonstrated. |
-| M4. Interactive continuity | Conversation moves between specialists | Architecture → CSharp → Architecture scenario succeeds. |
-| M5. Scheduling | A predefined prompt runs on an interval | Unattended execution, isolation, overlap behavior, and persisted result verified. |
-| M6. Validation | Routing evaluation and diagnostics completed | P0 stories, KPI targets, and relevant acceptance tests pass. |
+| M1. Foundation | Local host, model configuration, direct-request code, fake test support, and Bicep templates are ready | Offline foundation tests and Bicep validation pass without deployment or committed secrets. |
+| M2. Specialists | Three agents have distinct instructions and registration | Offline representative requests verify instructions and prompt forwarding for each. |
+| M3. Orchestration | Requests are routed and dispatched | Offline tests verify scripted valid routes, guarded single-specialist invocation, and invalid-route rejection. |
+| M4. Interactive continuity | Conversation moves between specialists | Offline Architecture -> CSharp -> Architecture flow verifies context forwarding and isolation. |
+| M5. Scheduling | A predefined prompt runs on an interval | Offline unattended execution, isolation, overlap behavior, and persisted result verified. |
+| M6. Code readiness | Diagnostics, offline tests, routing dataset/runner, and demonstration instructions completed | Application code and infrastructure templates are complete; offline checks pass and live verification is ready to run. |
+| M7. Deployment and live acceptance | Azure resources and developer access provisioned; real models exercise the complete POC | Current costs and preview approved; direct live request, P0 stories, KPI targets including 90%/30-case routing, and final demonstration pass. |
 
 ## 13. Risks, Assumptions, and Dependencies
 
@@ -270,7 +275,7 @@ The routing evaluation set must include **at least 30 labeled cases** across the
 | R-03 | In-process schedules stop with the host. | Document as intentional POC behavior; do not promise durable scheduling. |
 | R-04 | Stored scheduled answers may contain sensitive content. | Local Git-ignored output, no secrets in prompts, metadata-only telemetry by default. |
 | R-05 | Long-running scheduled jobs can overlap. | Enforce one active run per job; record skipped occurrences. |
-| D-01 | Subscription permissions, regional model availability/quota, and a local Azure developer identity are needed to provision and use the model resources. | Parameterize region/model/SKU, preview deployments, and verify identity/RBAC in M1. |
+| D-01 | Subscription permissions, regional model availability/quota, and a local Azure developer identity are needed to provision and use the model resources. | Prepare parameterized templates offline; recheck availability/costs, preview deployments, and verify identity/RBAC in M7, after code readiness. |
 | D-02 | Scheduler, output, and context stores can remain local for the POC. | Revisit only if a future production requirement is approved. |
 | D-03 | Azure OpenAI and Foundry support different resource/project setup details. | Use provider-specific Bicep branches/modules and expose only provider-neutral endpoint/deployment outputs to the app. |
 
@@ -287,12 +292,15 @@ The routing evaluation set must include **at least 30 labeled cases** across the
 | Azure infrastructure as code | Azure Bicep; support Azure OpenAI and Microsoft Foundry, provisioning either or both | Approved November 16, 2026 |
 | Model access | Existing developer identity with least-privilege RBAC; public endpoint with Entra authentication | Approved November 16, 2026 |
 | Local setup | Azure CLI/Bicep prerequisites, deployment preview, access verification and cleanup documented | Approved November 16, 2026 |
+| Delivery sequencing | Complete code and offline verification in M1-M6; deploy and verify live behavior in M7 | Approved November 25, 2026 |
 | Interval-based schedule, no cron or missed-run catch-up | Proposed POC boundary |
 | Local result files and in-memory interactive sessions | Proposed POC boundary |
 
 **Review approval checklist:** Confirm business goal and POC boundaries; agree to P0 user stories and 90%/30-case evaluation target; accept scheduled-query semantics and local data handling; approve proposed technology, infrastructure provisioning, identity/RBAC, and local endpoint defaults.
 
 **Final approval status:** Approved. The infrastructure amendment was explicitly selected on November 16, 2026: Azure Bicep, support for Azure OpenAI and Microsoft Foundry, model resource/deployment provisioning, developer identity/RBAC, local setup/access verification, and public Entra-authenticated endpoints.
+
+**Sequencing amendment (November 25, 2026):** The stakeholder directed that deployment occur at the end, once code is done. Offline implementation gates replace deployment-first prerequisites; live acceptance requirements are deferred to M7, not waived.
 
 ## 15. Supporting References
 
