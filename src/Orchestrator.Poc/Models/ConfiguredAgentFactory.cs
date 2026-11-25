@@ -8,7 +8,7 @@ using Orchestrator.Poc.Configuration;
 
 namespace Orchestrator.Poc.Models;
 
-public sealed class ConfiguredAgentFactory
+public sealed class ConfiguredAgentFactory : IModelAgentFactory
 {
     private const string AzureModelScope = "https://ai.azure.com/.default";
 

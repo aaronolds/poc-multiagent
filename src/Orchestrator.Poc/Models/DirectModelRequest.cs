@@ -1,39 +1,52 @@
 using Azure;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
 using Orchestrator.Poc.Configuration;
 using System.ClientModel;
 
 namespace Orchestrator.Poc.Models;
 
-public sealed class DirectModelRequest(ConfiguredAgentFactory agentFactory)
+public sealed class DirectModelRequest(IModelAgentFactory agentFactory)
 {
     public async Task<AgentResponse> RunAsync(
         string prompt,
         ModelSettings settings,
         CancellationToken cancellationToken)
     {
+        string[] failures = settings.Validate(nameof(ModelSettings)).ToArray();
+        if (failures.Length > 0)
+        {
+            throw new OptionsValidationException(nameof(ModelSettings), typeof(ModelSettings), failures);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
         AIAgent agent = agentFactory.Create(settings);
         var runOptions = new ChatClientAgentRunOptions(
             new ChatOptions { MaxOutputTokens = settings.MaxOutputTokens });
 
         for (int attempt = 0; ; attempt++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
 
             try
             {
-                return await agent.RunAsync(
+                AgentResponse response = await agent.RunAsync(
                     prompt,
                     options: runOptions,
-                    cancellationToken: timeout.Token);
+                    cancellationToken: timeout.Token).WaitAsync(timeout.Token);
+                timeout.Token.ThrowIfCancellationRequested();
+                return response;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 throw new TimeoutException($"The model request exceeded {settings.TimeoutSeconds} seconds.");
             }
-            catch (HttpRequestException) when (attempt < settings.MaxRetries)
+            catch (HttpRequestException exception) when (
+                (!exception.StatusCode.HasValue || IsTransientStatus((int)exception.StatusCode.Value)) &&
+                attempt < settings.MaxRetries)
             {
                 await DelayBeforeRetryAsync(attempt, cancellationToken);
             }
@@ -52,7 +65,7 @@ public sealed class DirectModelRequest(ConfiguredAgentFactory agentFactory)
 
     private static bool IsTransientStatus(int status)
     {
-        return status is 408 or 429 || status >= 500;
+        return status is 408 or 429 or >= 500 and <= 599;
     }
 
     private static Task DelayBeforeRetryAsync(int attempt, CancellationToken cancellationToken)

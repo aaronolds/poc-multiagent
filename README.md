@@ -4,7 +4,7 @@ This local .NET 10 console POC uses Microsoft Agent Framework. The approved scop
 
 ## Delivery order
 
-Complete application code, infrastructure templates, and offline tests in Phases 1-6 before deploying Azure resources. Deterministic fake model clients support offline implementation checks; they do not establish live model quality or routing accuracy. Final Phase 7 covers deployment approval, provisioning, developer access, direct live verification, the real routing evaluation, and the end-to-end demonstration. Fake model test support is planned, not yet implemented.
+Complete application code, infrastructure templates, and offline tests in Phases 1-6 before deploying Azure resources. Deterministic fake model clients support offline implementation checks; they do not establish live model quality or routing accuracy. Final Phase 7 covers deployment approval, provisioning, developer access, direct live verification, the real routing evaluation, and the end-to-end demonstration. Phase 1 foundation and offline model test support are complete; Phase 2 specialists are next.
 
 ## Requirements
 
@@ -38,10 +38,21 @@ Models__Specialist__MaxRetries
 
 When routing is added, configure the corresponding `Models__Router__*` values independently. Timeouts are in seconds. Retry counts are bounded; only transient transport and service failures are retried. The default configuration contains no credentials.
 
-## Run
+## Verify offline
 
 ```sh
-dotnet test MultiAgentOrchestrator.sln
+dotnet test MultiAgentOrchestrator.slnx
+```
+
+The tests replace `IModelAgentFactory` with a `ChatClientAgent` backed by a scripted `IChatClient`, then exercise the production `DirectModelRequest` path. They capture instructions, messages/context, and output limits; script responses and provider failures; and verify retry bounds, per-attempt timeouts, caller cancellation, invalid configuration, and sanitized console errors. These fakes live only in the test project and need no Azure endpoint, login, or credentials.
+
+Validate Bicep and the example parameters with the [offline infrastructure commands](infra/README.md#offline-preparation-phases-1-6). Offline checks do not verify live authentication, provider SDK/service compatibility, answer quality, or routing accuracy; those remain Phase 7 acceptance requirements.
+
+## Run (Phase 7 live verification)
+
+After deployment and developer access are approved and verified:
+
+```sh
 dotnet run --project src/Orchestrator.Poc
 ```
 
