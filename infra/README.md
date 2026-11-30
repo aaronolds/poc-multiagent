@@ -90,7 +90,7 @@ Models__Specialist__Endpoint=<foundryProjectEndpoint>
 Models__Specialist__DeploymentName=<foundryDeploymentOutput>
 ```
 
-Set these as environment variables in the local shell or use .NET user secrets; do not commit them. Verify the configured provider and endpoint by running `dotnet run --project src/Orchestrator.Poc` and submitting a direct test prompt. This exercises the application's `DefaultAzureCredential` and the assigned inference role without exposing an access token or API key.
+Set these as environment variables in the local shell or use .NET user secrets; do not commit them. Verify the configured provider and endpoint by running `dotnet run --project src/Orchestrator.Poc -- --direct` and submitting a direct test prompt. This exercises the application's `DefaultAzureCredential` and the assigned inference role without exposing an access token or API key. Configure the corresponding router settings before using the default routed mode.
 
 ## Cleanup
 

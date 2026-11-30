@@ -24,7 +24,7 @@ public sealed class DirectModelRequestTests
         using var client = new ScriptedChatClient();
         const string instructions = "Answer the supplied request without changing its context.";
         var factory = new ScriptedAgentFactory(new ChatClientAgent(client, instructions: instructions));
-        var request = new DirectModelRequest(factory);
+        var request = new DirectModelRequest(factory, new AgentModelRequest());
         ModelSettings settings = ValidSettings(provider);
         settings.MaxOutputTokens = 37;
         const string prompt = "Explain this design.\nPreserve the second line.";
@@ -46,7 +46,7 @@ public sealed class DirectModelRequestTests
     {
         using var client = new ScriptedChatClient();
         var factory = new ScriptedAgentFactory(new ChatClientAgent(client));
-        var request = new DirectModelRequest(factory);
+        var request = new DirectModelRequest(factory, new AgentModelRequest());
         ModelSettings settings = ValidSettings();
         settings.Provider = SensitiveDetails;
         settings.Endpoint = SensitiveDetails;
@@ -72,7 +72,7 @@ public sealed class DirectModelRequestTests
     {
         using var client = new ScriptedChatClient();
         var factory = new ScriptedAgentFactory(new ChatClientAgent(client));
-        var request = new DirectModelRequest(factory);
+        var request = new DirectModelRequest(factory, new AgentModelRequest());
         ModelSettings settings = ValidSettings();
         settings.MaxRetries = 1;
         client.EnqueueFailure(ProviderFailure(failureKind, 429));
@@ -170,7 +170,7 @@ public sealed class DirectModelRequestTests
     {
         using var client = new ScriptedChatClient();
         var factory = new ScriptedAgentFactory(new ChatClientAgent(client));
-        var request = new DirectModelRequest(factory);
+        var request = new DirectModelRequest(factory, new AgentModelRequest());
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
@@ -269,7 +269,7 @@ public sealed class DirectModelRequestTests
 
     private static DirectModelRequest CreateRequest(ScriptedChatClient client)
     {
-        return new DirectModelRequest(new ScriptedAgentFactory(new ChatClientAgent(client)));
+        return new DirectModelRequest(new ScriptedAgentFactory(new ChatClientAgent(client)), new AgentModelRequest());
     }
 
     private static ModelSettings ValidSettings(string provider = "AzureOpenAI")

@@ -10,9 +10,9 @@ public sealed class ScriptedChatClient : IChatClient
 
     public IReadOnlyList<ChatRequest> Requests => requests.ToArray();
 
-    public void EnqueueResponse(string text)
+    public void EnqueueResponse(string text, UsageDetails? usage = null)
     {
-        steps.Enqueue(_ => Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text))));
+        steps.Enqueue(_ => Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, text)) { Usage = usage }));
     }
 
     public void EnqueueFailure(Exception exception)

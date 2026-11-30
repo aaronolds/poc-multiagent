@@ -1,3 +1,4 @@
+using Azure.AI.Extensions.OpenAI;
 using Azure.AI.Projects;
 using Azure.Identity;
 using Microsoft.Agents.AI;
@@ -35,7 +36,11 @@ public sealed class ConfiguredAgentFactory : IModelAgentFactory
 #pragma warning disable OPENAI001
         var client = new OpenAIClient(
             new BearerTokenPolicy(credential, AzureModelScope),
-            new OpenAIClientOptions { Endpoint = GetAzureOpenAIEndpoint(settings.Endpoint) });
+            new OpenAIClientOptions
+            {
+                Endpoint = GetAzureOpenAIEndpoint(settings.Endpoint),
+                RetryPolicy = new ClientRetryPolicy(0)
+            });
 
 #pragma warning restore OPENAI001
         return new ChatClientAgent(
@@ -50,12 +55,18 @@ public sealed class ConfiguredAgentFactory : IModelAgentFactory
         string instructions,
         string name)
     {
-        var projectClient = new AIProjectClient(new Uri(settings.Endpoint), credential);
+        var projectClient = new AIProjectClient(new Uri(settings.Endpoint), credential,
+            new AIProjectClientOptions { RetryPolicy = new ClientRetryPolicy(0) });
+        var client = projectClient.GetProjectOpenAIClient(
+            new ProjectOpenAIClientOptions { RetryPolicy = new ClientRetryPolicy(0) });
 
-        return projectClient.AsAIAgent(
-            model: settings.DeploymentName,
+        // The Responses API adapter is currently marked as an evaluation API.
+#pragma warning disable OPENAI001
+        return new ChatClientAgent(
+            client.GetProjectResponsesClientForModel(settings.DeploymentName).AsIChatClient(settings.DeploymentName),
             instructions: instructions,
             name: name);
+#pragma warning restore OPENAI001
     }
 
     private static Uri GetAzureOpenAIEndpoint(string endpoint)

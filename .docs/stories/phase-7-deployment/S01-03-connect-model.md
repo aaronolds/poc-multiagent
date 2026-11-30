@@ -4,6 +4,8 @@
 
 **Execution phase:** 7. Implement and test direct-request behavior offline in S01-04; this story requires a real authenticated provider response and is not a prerequisite for building orchestration.
 
+**Command:** After deployment and access approval, use `dotnet run --project src/Orchestrator.Poc -- --direct` with specialist settings to verify the provider without routing or a scheduler.
+
 **Acceptance criteria**
 - With a configured Azure OpenAI / Microsoft Foundry endpoint and local developer identity, a direct request receives a model response.
 - A missing or invalid configuration or provider failure produces a readable, sanitized error without exposing credentials.
