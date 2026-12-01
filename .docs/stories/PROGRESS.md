@@ -63,13 +63,23 @@ Offline host smoke checks used dummy Azure OpenAI settings without model calls t
 
 ## Phase 5: Scheduled prompts
 
-- [ ] [S05-01: Configure recurring predefined jobs](phase-5-scheduling/S05-01-configure-jobs.md)
-- [ ] [S05-02: Execute scheduled prompts through the orchestrator](phase-5-scheduling/S05-02-execute-jobs.md)
-- [ ] [S05-03: Skip overlapping occurrences](phase-5-scheduling/S05-03-prevent-overlap.md)
-- [ ] [S05-04: Persist scheduled outcomes locally](phase-5-scheduling/S05-04-persist-outcomes.md)
-- [ ] **Exit gate:** An offline interval executes and saves a result; isolation and overlap behavior are verified.
+- [x] [S05-01: Configure recurring predefined jobs](phase-5-scheduling/S05-01-configure-jobs.md)
+- [x] [S05-02: Execute scheduled prompts through the orchestrator](phase-5-scheduling/S05-02-execute-jobs.md)
+- [x] [S05-03: Skip overlapping occurrences](phase-5-scheduling/S05-03-prevent-overlap.md)
+- [x] [S05-04: Persist scheduled outcomes locally](phase-5-scheduling/S05-04-persist-outcomes.md)
+- [x] **Exit gate:** An offline interval executes and saves a result; isolation and overlap behavior are verified.
 
-**Notes / evidence / date:** —
+**Notes / evidence / date:** Phase 5 exit gate demonstrated offline on 2026-12-01. `Scheduling:Jobs` supports enabled/disabled predefined prompts, fractional-minute intervals, and optional startup execution (false by default). Strict startup binding and validation reject unsupported fields, malformed value types, unsafe or case-insensitively conflicting job IDs, empty prompts, and unsupported timer intervals without exposing configuration values. Configuration is read at startup; changes require a restart.
+
+`ScheduledPromptWorker` is an in-process `BackgroundService` using independent per-job periodic timers and the shared `IExecutionOrchestrator`. Each occurrence forwards the exact configured prompt with `Source=Scheduled`, its job ID, a distinct request ID, a fresh session ID, and host cancellation. There is no cron/calendar scheduling, durable schedule state, generated work, or missed-run catch-up. A job remains active through execution and persistence; its overlapping triggers produce distinct `Skipped` outcomes without another orchestrator call, while unrelated jobs continue. Completion, failure, and cancellation release the active-run guard.
+
+`ScheduledResultStore` atomically publishes one JSON file per job/request under the host content root's Git-ignored `output/scheduled/`, without overwriting existing records. It preserves complete answers or controlled diagnostics, all five statuses, timestamps, routing/agent metadata, and supplied model usage. Temporary writes are cleaned up when feasible. Shutdown cancels active model requests but permits a separate best-effort save bounded to five seconds per write. Unexpected execution and persistence failures have sanitized diagnostics; a failed write never produces a saved-file notification. Scheduled telemetry contains metadata only, not full prompts or answers.
+
+The normal console now starts and stops the Generic Host and scheduler together; exit, EOF, Ctrl+C, and host shutdown stop scheduled work. `--scheduled-only` supports unattended operation without reading stdin and requires an enabled job. `--direct` remains a standalone path without scheduling and cannot be combined with scheduler-only mode. The README documents configuration, short demonstration intervals, output inspection, restart/overlap semantics, and local data handling.
+
+`dotnet test MultiAgentOrchestrator.slnx --no-restore --verbosity minimal` passed all 125 tests (40 new Phase 5 scenarios plus the 85 prior scenarios) with .NET SDK 10.0.115. The hosted interval test in `tests/Orchestrator.Tests/Scheduling/ScheduledPromptWorkerTests.cs` binds a configured 60 ms interval, executes the real orchestrator and Agent Framework agents with scripted clients, and reads completed and clarification-required JSON records from disk. It verifies exact prompt forwarding, fresh sessions, supplied token usage, no interactive/prior-scheduled history, and no clarification specialist call. Deterministic-clock scenarios verify optional startup runs, disabled jobs, no restart catch-up, per-job overlap skips, unrelated-job progress, and guard release after completion/failure/cancellation. Additional cases exercise all persisted statuses, cancellation and bounded shutdown persistence, unsafe identifiers, no overwrites, invalid configuration, execution failure, and sanitized save failures. Ten repeated runs of the interval/overlap scenarios passed after eliminating a test-only race between observing a saved record and the occurrence task releasing its guard.
+
+`dotnet format MultiAgentOrchestrator.slnx --verify-no-changes --no-restore --include <changed C# files>` passed. Executable smoke checks with dummy settings and no model calls verified reset/exit, direct-mode input validation, conflicting flags, scheduler-only enabled-job validation, sanitized malformed configuration, and graceful SIGTERM shutdown of both blocked console input and scheduler-only mode. `git check-ignore` confirmed scheduled output is excluded at both repository and project content roots. No Azure resources were deployed and no live model call was made; model quality and service compatibility remain Phase 7 checks. Phase 6 diagnostics and offline evaluation is next.
 
 ## Phase 6: Diagnostics and offline evaluation
 

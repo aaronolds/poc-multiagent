@@ -6,9 +6,18 @@ using Orchestrator.Poc.Configuration;
 using Orchestrator.Poc.Interaction;
 using Orchestrator.Poc.Models;
 using Orchestrator.Poc.Orchestration;
+using Orchestrator.Poc.Scheduling;
 
 bool direct = args.Contains("--direct", StringComparer.Ordinal);
-HostApplicationBuilder builder = Host.CreateApplicationBuilder(args.Where(arg => arg != "--direct").ToArray());
+bool scheduledOnly = args.Contains("--scheduled-only", StringComparer.Ordinal);
+if (direct && scheduledOnly)
+{
+    Console.Error.WriteLine("Choose either --direct or --scheduled-only, not both.");
+    return 2;
+}
+
+HostApplicationBuilder builder = Host.CreateApplicationBuilder(
+    args.Where(arg => arg is not "--direct" and not "--scheduled-only").ToArray());
 builder.Services
     .AddOptions<ModelOptions>()
     .BindConfiguration(ModelOptions.SectionName)
@@ -22,9 +31,16 @@ builder.Services.AddSingleton<IntentRouter>();
 builder.Services.AddSingleton<SessionHistory>();
 builder.Services.AddSingleton<IExecutionOrchestrator, ExecutionOrchestrator>();
 builder.Services.AddSingleton<ConversationConsole>();
+if (!direct)
+{
+    builder.Services.AddScheduledPrompts();
+}
 
 using IHost host = builder.Build();
 using var cancellation = new CancellationTokenSource();
+using CancellationTokenRegistration stoppingRegistration = host.Services.GetRequiredService<IHostApplicationLifetime>()
+    .ApplicationStopping.Register(cancellation.Cancel);
+bool hostStarted = false;
 ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
 {
     eventArgs.Cancel = true;
@@ -37,6 +53,20 @@ try
     ModelOptions options = host.Services.GetRequiredService<IOptions<ModelOptions>>().Value;
     if (!direct)
     {
+        if (scheduledOnly && !host.Services.GetRequiredService<IOptions<SchedulingOptions>>().Value.Jobs.Any(job => job.Enabled))
+        {
+            Console.Error.WriteLine("Scheduler-only mode requires at least one enabled job.");
+            return 2;
+        }
+
+        await host.StartAsync(cancellation.Token);
+        hostStarted = true;
+        if (scheduledOnly)
+        {
+            await host.WaitForShutdownAsync(cancellation.Token);
+            return 0;
+        }
+
         ConversationConsole conversation = host.Services.GetRequiredService<ConversationConsole>();
         return await conversation.RunAsync(Console.In, Console.Out, Console.Error, cancellation.Token);
     }
@@ -66,5 +96,10 @@ catch (Exception exception) when (ModelRequestErrors.GetMessage(exception) is no
 }
 finally
 {
+    if (hostStarted)
+    {
+        await host.StopAsync();
+    }
+
     Console.CancelKeyPress -= cancelHandler;
 }
