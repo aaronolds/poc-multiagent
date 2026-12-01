@@ -14,4 +14,6 @@
 
 **Dependencies:** Phase 6 exit gate, S01-02, S01-03.
 
+**Prepared instructions:** The root [README demonstration checklist](../../../README.md#phase-7-demonstration-checklist-prepared-not-yet-executed) provides the configuration, direct request, independent tests, `--evaluate-routing`, cross-specialist conversation, short-interval/unattended scheduling, and diagnostics/output inspection commands. These instructions were prepared offline in Phase 6; this story remains pending live execution and evidence.
+
 **Traceability:** PRD M7, KPI-01–08, and acceptance scenarios; plan phase 7 and sections 10, 12, and 14.

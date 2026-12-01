@@ -1,0 +1,36 @@
+{"id":"general-01","category":"General","prompt":"What is Chesterton's Fence?","expected":"General"}
+{"id":"general-02","category":"General","prompt":"Explain the sunk cost fallacy with an everyday example.","expected":"General"}
+{"id":"general-03","category":"General","prompt":"Why do seasons occur?","expected":"General"}
+{"id":"general-04","category":"General","prompt":"Summarize the difference between correlation and causation.","expected":"General"}
+{"id":"general-05","category":"General","prompt":"Give practical tips for organizing a meeting agenda.","expected":"General"}
+{"id":"general-06","category":"General","prompt":"Explain opportunity cost to a beginner.","expected":"General"}
+{"id":"general-07","category":"General","prompt":"How does the water cycle work?","expected":"General"}
+{"id":"general-08","category":"General","prompt":"Suggest a strategy for learning a new spoken language.","expected":"General"}
+{"id":"architecture-01","category":"Architecture","prompt":"Design a resilient event-driven order processing service in Azure.","expected":"Architecture"}
+{"id":"architecture-02","category":"Architecture","prompt":"Should our integration use Azure Service Bus or Event Grid? Compare their tradeoffs.","expected":"Architecture"}
+{"id":"architecture-03","category":"Architecture","prompt":"Compare a modular monolith with microservices for a small engineering team.","expected":"Architecture"}
+{"id":"architecture-04","category":"Architecture","prompt":"Write an ADR choosing between synchronous HTTP and asynchronous messaging for order fulfillment.","expected":"Architecture"}
+{"id":"architecture-05","category":"Architecture","prompt":"How should we partition tenant data to balance isolation and scalability?","expected":"Architecture"}
+{"id":"architecture-06","category":"Architecture","prompt":"Evaluate eventual consistency versus distributed transactions for inventory updates.","expected":"Architecture"}
+{"id":"architecture-07","category":"Architecture","prompt":"Describe the design risks of sharing a database between independent services.","expected":"Architecture"}
+{"id":"architecture-08","category":"Architecture","prompt":"Recommend a disaster recovery architecture for a regional Azure outage.","expected":"Architecture"}
+{"id":"csharp-01","category":"CSharp","prompt":"Write a .NET 10 C# consumer for Azure Service Bus that supports cancellation.","expected":"CSharp"}
+{"id":"csharp-02","category":"CSharp","prompt":"Refactor this C# method to use async/await: public string Load() => client.GetStringAsync(url).Result;","expected":"CSharp"}
+{"id":"csharp-03","category":"CSharp","prompt":"Show an xUnit test for a C# method that throws ArgumentNullException for a null input.","expected":"CSharp"}
+{"id":"csharp-04","category":"CSharp","prompt":"Debug this C# exception: InvalidOperationException: Collection was modified during a foreach loop.","expected":"CSharp"}
+{"id":"csharp-05","category":"CSharp","prompt":"Implement IAsyncEnumerable<int> in C# with a CancellationToken.","expected":"CSharp"}
+{"id":"csharp-06","category":"CSharp","prompt":"Show C# code registering a typed HttpClient in .NET dependency injection.","expected":"CSharp"}
+{"id":"csharp-07","category":"CSharp","prompt":"Describe one important C# async/await best practice with a small code example.","expected":"CSharp"}
+{"id":"csharp-08","category":"CSharp","prompt":"Fix the nullable warning in this C# method: string Name(User? user) => user.Name;","expected":"CSharp"}
+{"id":"followup-01","category":"MultiTurn","context":[{"role":"user","text":"Design a resilient Service Bus consumer."},{"role":"assistant","text":"Use bounded retries, idempotency, and a dead-letter queue."}],"prompt":"Now implement that design in C# for .NET 10.","expected":"CSharp"}
+{"id":"followup-02","category":"MultiTurn","context":[{"role":"user","text":"Design a resilient Service Bus consumer."},{"role":"assistant","text":"Use bounded retries, idempotency, and a dead-letter queue."},{"role":"user","text":"Now implement that design in C#."},{"role":"assistant","text":"Use a ServiceBusProcessor with manual completion; abandon failed messages and dead-letter poison messages."}],"prompt":"Explain why this implementation is resilient and identify its design tradeoffs.","expected":"Architecture"}
+{"id":"followup-03","category":"MultiTurn","context":[{"role":"user","text":"Should our .NET order service use a shared singleton cache?"},{"role":"assistant","text":"A singleton is shared across requests and requires a thread-safe design."}],"prompt":"What are the architectural risks of using a singleton here?","expected":"Architecture"}
+{"id":"followup-04","category":"MultiTurn","context":[{"role":"user","text":"Help me build a consumer."},{"role":"assistant","text":"Do you want software design guidance or C# implementation?"}],"prompt":"C# implementation, please.","expected":"CSharp"}
+{"id":"mixed-01","category":"MixedIntent","prompt":"Compare queue-based and HTTP-based integration and recommend an architecture. Mention how C# clients would fit, but do not write code.","expected":"Architecture"}
+{"id":"mixed-02","category":"MixedIntent","prompt":"Implement the outbox pattern in C# with an EF Core transaction. Briefly explain the architectural motivation after the code.","expected":"CSharp"}
+{"id":"mixed-03","category":"MixedIntent","prompt":"Review whether CQRS is justified for our .NET CRUD service. Prioritize architectural tradeoffs over implementation details.","expected":"Architecture"}
+{"id":"mixed-04","category":"MixedIntent","prompt":"Write a C# retry helper with jitter and unit tests, including a short explanation of its resilience tradeoffs.","expected":"CSharp"}
+{"id":"ambiguous-01","category":"Ambiguous","prompt":"Can you fix it?","expected":"ClarificationRequired"}
+{"id":"ambiguous-02","category":"Ambiguous","prompt":"Help with that thing we discussed.","expected":"ClarificationRequired"}
+{"id":"ambiguous-03","category":"Ambiguous","prompt":"Make this better.","expected":"ClarificationRequired"}
+{"id":"ambiguous-04","category":"Ambiguous","prompt":"Which one should I use?","expected":"ClarificationRequired"}

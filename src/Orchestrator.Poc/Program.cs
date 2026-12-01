@@ -1,8 +1,14 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 using Orchestrator.Poc.Agents;
 using Orchestrator.Poc.Configuration;
+using Orchestrator.Poc.Diagnostics;
+using Orchestrator.Poc.Evaluation;
 using Orchestrator.Poc.Interaction;
 using Orchestrator.Poc.Models;
 using Orchestrator.Poc.Orchestration;
@@ -10,14 +16,33 @@ using Orchestrator.Poc.Scheduling;
 
 bool direct = args.Contains("--direct", StringComparer.Ordinal);
 bool scheduledOnly = args.Contains("--scheduled-only", StringComparer.Ordinal);
-if (direct && scheduledOnly)
+bool evaluateRouting = args.Contains("--evaluate-routing", StringComparer.Ordinal);
+if (new[] { direct, scheduledOnly, evaluateRouting }.Count(enabled => enabled) > 1)
 {
-    Console.Error.WriteLine("Choose either --direct or --scheduled-only, not both.");
+    Console.Error.WriteLine("Choose only one of --direct, --scheduled-only, or --evaluate-routing.");
     return 2;
 }
 
 HostApplicationBuilder builder = Host.CreateApplicationBuilder(
-    args.Where(arg => arg is not "--direct" and not "--scheduled-only").ToArray());
+    args.Where(arg => arg is not "--direct" and not "--scheduled-only" and not "--evaluate-routing").ToArray());
+builder.Logging.ClearProviders();
+builder.Logging.AddJsonConsole(options =>
+{
+    options.IncludeScopes = true;
+    options.UseUtcTimestamp = true;
+    options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ";
+});
+builder.Services.AddSingleton<ExecutionDiagnostics>();
+builder.Services.AddOpenTelemetry()
+    .ConfigureResource(resource => resource.AddService(ExecutionDiagnostics.SourceName))
+    .WithTracing(tracing =>
+    {
+        tracing.AddSource(ExecutionDiagnostics.SourceName);
+        if (builder.Configuration.GetValue<bool>("Diagnostics:ConsoleTracing"))
+        {
+            tracing.AddConsoleExporter();
+        }
+    });
 builder.Services
     .AddOptions<ModelOptions>()
     .BindConfiguration(ModelOptions.SectionName)
@@ -31,7 +56,8 @@ builder.Services.AddSingleton<IntentRouter>();
 builder.Services.AddSingleton<SessionHistory>();
 builder.Services.AddSingleton<IExecutionOrchestrator, ExecutionOrchestrator>();
 builder.Services.AddSingleton<ConversationConsole>();
-if (!direct)
+builder.Services.AddSingleton<RoutingEvaluation>();
+if (!direct && !evaluateRouting)
 {
     builder.Services.AddScheduledPrompts();
 }
@@ -51,6 +77,21 @@ Console.CancelKeyPress += cancelHandler;
 try
 {
     ModelOptions options = host.Services.GetRequiredService<IOptions<ModelOptions>>().Value;
+    if (evaluateRouting)
+    {
+        RoutingDataset dataset = await RoutingDataset.LoadAsync(
+            Path.Combine(AppContext.BaseDirectory, "evaluations", "routing-cases.v1.jsonl"), cancellation.Token);
+        await host.StartAsync(cancellation.Token);
+        hostStarted = true;
+        RoutingEvaluationReport report = await host.Services.GetRequiredService<RoutingEvaluation>()
+            .RunAsync(dataset, cancellation.Token);
+        string path = await RoutingEvaluation.SaveAsync(report,
+            Path.Combine(builder.Environment.ContentRootPath, "output", "evaluations"));
+        await RoutingEvaluation.WriteSummaryAsync(report, Console.Out);
+        Console.WriteLine($"Evaluation report: {path}");
+        return report.MeetsPocTarget ? 0 : 1;
+    }
+
     if (!direct)
     {
         if (scheduledOnly && !host.Services.GetRequiredService<IOptions<SchedulingOptions>>().Value.Jobs.Any(job => job.Enabled))
@@ -87,6 +128,11 @@ try
 catch (OptionsValidationException exception)
 {
     Console.Error.WriteLine($"Configuration error: {exception.Message}");
+    return 2;
+}
+catch (Exception exception) when (evaluateRouting && exception is IOException or InvalidDataException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine("The routing dataset could not be read or the evaluation report could not be saved.");
     return 2;
 }
 catch (Exception exception) when (ModelRequestErrors.GetMessage(exception) is not null)

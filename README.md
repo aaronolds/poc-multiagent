@@ -4,7 +4,7 @@ This local .NET 10 console POC uses Microsoft Agent Framework. The approved scop
 
 ## Delivery order
 
-Complete application code, infrastructure templates, and offline tests in Phases 1-6 before deploying Azure resources. Deterministic fake model clients support offline implementation checks; they do not establish live model quality or routing accuracy. Final Phase 7 covers deployment approval, provisioning, developer access, direct live verification, the real routing evaluation, and the end-to-end demonstration. Phases 1-5 are complete; Phase 6 diagnostics and offline evaluation is next.
+Complete application code, infrastructure templates, and offline tests in Phases 1-6 before deploying Azure resources. Deterministic fake model clients support offline implementation checks; they do not establish live model quality or routing accuracy. Phases 1-6 are complete. Final Phase 7 covers deployment approval, provisioning, developer access, direct live verification, the real routing evaluation, and the end-to-end demonstration.
 
 ## Requirements
 
@@ -62,7 +62,7 @@ For routed execution, configure the corresponding `Models__Router__*` values ind
 
 Scheduling uses in-process recurring intervals, not cron or calendar times. Only enabled jobs run, only while the host is active, and only the exact configured prompt is submitted. Every occurrence has a unique request ID and a fresh independent session. Ambiguous prompts end as `ClarificationRequired` without waiting for input. A job remains active through execution and result persistence; overlapping occurrences receive their own `Skipped` records instead of being queued. Other jobs run independently. There is no missed-run catch-up or recovery after restart.
 
-Outcomes are JSON files named `<JobId>-<RequestId>.json` under `output/scheduled/`, relative to the host content root shown at startup. Each contains the complete answer or controlled diagnostic, status, correlation IDs, timestamps, selected agent when applicable, and available model/token usage. Final files are published atomically and never overwritten. Completed, failed, cancelled, skipped, and clarification-required outcomes are saved when feasible. Shutdown cancels active model work, then allows a separate, bounded best-effort save; persistence failures produce sanitized diagnostics, not a saved-file notification.
+Outcomes are JSON files named `<JobId>-<RequestId>.json` under `output/scheduled/`, relative to the host content root shown at startup. Each contains the complete answer or controlled diagnostic, status, correlation IDs, timestamps, total/router/specialist elapsed milliseconds, selected agent when applicable, and available model/token usage. Final files are published atomically and never overwritten. Completed, failed, cancelled, skipped, and clarification-required outcomes are saved when feasible. Shutdown cancels active model work, then allows a separate, bounded best-effort save; persistence failures produce sanitized diagnostics, not a saved-file notification.
 
 Result files may contain sensitive generated text. The output directory is Git-ignored, but is not encrypted or automatically cleaned up. Console notifications contain only job/request IDs, status, and the saved path, never full scheduled prompts or answers.
 
@@ -81,6 +81,30 @@ Interactive history is isolated by session ID and held only in memory. Every tur
 Scheduling tests use a deterministic clock to exercise interval/startup behavior, exact prompt forwarding, fresh request/session IDs, disabled jobs, no restart catch-up, per-job overlap skips, and recovery after terminal outcomes. A hosted short-interval scenario runs the real orchestrator and Agent Framework agents with scripted model clients, then reads completed and clarification results from actual JSON files while checking interactive and prior scheduled history isolation. Additional cases cover all persisted statuses, cancellation, bounded shutdown writes, configuration failures, and sanitized persistence failures.
 
 Validate Bicep and the example parameters with the [offline infrastructure commands](infra/README.md#offline-preparation-phases-1-6). Offline checks do not verify live authentication, provider SDK/service compatibility, answer quality, or routing accuracy; those remain Phase 7 acceptance requirements.
+
+## Diagnostics
+
+The host emits structured JSON application logs with request/source/job correlation, selected agent, routing reason category, terminal status, sanitized error code, and total/router/specialist durations. Model-stage logs distinguish router and specialist deployment IDs and input/output tokens. Missing token counts stay `null`; trace attributes for missing values are omitted, not recorded as zero. Retry time is included in each stage's elapsed time. No token-based cost estimates are calculated.
+
+OpenTelemetry subscribes only to the application's `Orchestrator.Poc` activity source. `execution` spans parent `router` and `specialist` spans. Scheduled occurrences add a `scheduled` parent and a `scheduled.persist` span; overlap skips and persistence failures have their own correlated persistence spans. Every span carries the request ID, invocation source, session ID, and scheduled job ID when applicable. To export spans locally, set `Diagnostics__ConsoleTracing=true`; export is disabled by default, while structured logs remain enabled. Console span export is verbose and can interleave with interactive output.
+
+Telemetry never includes prompt/context/answer bodies, raw provider exceptions, credentials, or model-written routing reasons. Those reasons can echo private input, so diagnostics use fixed content-free categories (`General knowledge`, `Software design`, `C# implementation`, or `Clarification needed`). The original reason remains in the execution result, including local scheduled JSON. Interactive answers and local result files are intentional application output, not telemetry; handle them as potentially sensitive data. Do not enable provider body logging or attach additional model/framework activity sources with sensitive-content collection.
+
+## Routing evaluation
+
+[`evaluations/routing-cases.v1.jsonl`](evaluations/routing-cases.v1.jsonl) is a versioned set of 36 labeled cases: eight per domain, four multi-turn follow-ups, four mixed-intent cases, and four genuinely ambiguous requests labeled `ClarificationRequired`. Follow-up cases carry curated prior user/assistant turns and are evaluated independently; the evaluator does not call specialists or reuse another case's context.
+
+After Phase 7 deployment and identity verification, configure both `Models:Router` and `Models:Specialist` as above and run from the repository root:
+
+```sh
+dotnet run --project src/Orchestrator.Poc -- --evaluate-routing
+```
+
+This uses the **configured real router**, its production structured-output validation, timeout, and bounded retry behavior. Specialist settings remain required by the shared host/registry configuration, but no specialist model is invoked and scheduling is not started. The dataset is copied into build and publish output; the same runner works regardless of the current directory.
+
+The command prints each case's expected and actual outcome, aggregate accuracy, and failures/unrun cases, then writes a Git-ignored `output/evaluations/routing-<RunId>.json` report relative to the host content root. The report records dataset version and SHA-256, timestamps, provider, router deployment, timeout/output/retry settings, per-case outcomes, sanitized errors, elapsed times, and provider-supplied usage, but no endpoint, credentials, prompt bodies, or model-written reasons. Preserve the report and configuration provenance as Phase 7 evidence. It exits 0 only for at least 90% correct across at least 30 cases with no execution failures; otherwise 1, or 2 for invalid configuration/dataset or report I/O. Failed decisions count as incorrect; cancellation retains unrun cases in the denominator rather than inflating accuracy.
+
+The offline `RoutingEvaluationTests` script model decisions through this same runner to verify all case/context forwarding, expected/actual reporting, scoring, clarification, bounded failures, cancellation, and report persistence. Scripted scores verify mechanics only and **do not satisfy the live 90% target**. Routing accuracy is a POC measure, not a production reliability claim, and never replaces the independent dispatch, allowlist, session isolation, tool-boundary, or scheduler tests.
 
 ## Run (Phase 7 live verification)
 
@@ -118,6 +142,54 @@ For standalone provider/identity verification without routing:
 dotnet run --project src/Orchestrator.Poc -- --direct
 ```
 
-`--direct` does not start scheduling and cannot be combined with `--scheduled-only`.
+`--direct`, `--scheduled-only`, and `--evaluate-routing` are mutually exclusive. Direct and evaluation modes do not start scheduling.
 
 The Azure OpenAI and Microsoft Agent Framework package versions are pinned in [`Directory.Packages.props`](Directory.Packages.props). The Foundry project client is pinned to its compatible Azure SDK version there as well. Its Responses API adapter is an evaluation API; live SDK/service compatibility remains a Phase 7 check.
+
+## Phase 7 demonstration checklist (prepared, not yet executed)
+
+Complete the [infrastructure approval, deployment, and RBAC verification](infra/README.md#deployment-prerequisites-phase-7) first. Recheck current region/model availability, quota, pricing, and the deployment preview; historical selections are not approval. Set specialist environment variables from the confirmed deployment outputs and configure the router independently. To use the same deployment for both:
+
+```sh
+export Models__Router__Provider="$Models__Specialist__Provider"
+export Models__Router__Endpoint="$Models__Specialist__Endpoint"
+export Models__Router__DeploymentName="$Models__Specialist__DeploymentName"
+```
+
+From the repository root, verify direct live connectivity, the independent offline invariants, and then live routing:
+
+```sh
+printf 'What is Chesterton'\''s Fence?\n' | dotnet run --project src/Orchestrator.Poc -- --direct
+dotnet test MultiAgentOrchestrator.slnx
+dotnet run --project src/Orchestrator.Poc -- --evaluate-routing
+```
+
+Require at least 90% correct on the full labeled dataset; retain the actual report and investigate failures before acceptance. No fake report counts. Then enable a predefined short-interval job in the local shell:
+
+```sh
+export Scheduling__Jobs__0__JobId=csharp-demo
+export Scheduling__Jobs__0__Enabled=true
+export Scheduling__Jobs__0__Prompt='Describe one important C# async/await best practice.'
+export Scheduling__Jobs__0__IntervalMinutes=0.1
+export Scheduling__Jobs__0__RunOnStartup=false
+Diagnostics__ConsoleTracing=true dotnet run --project src/Orchestrator.Poc
+```
+
+Submit these prompts in order:
+
+```text
+What is Chesterton's Fence?
+Design a resilient event-driven order processing service in Azure.
+Now implement the message consumer in C# for .NET 10.
+Explain why this implementation is resilient.
+```
+
+Require `General`, then `Architecture -> CSharp -> Architecture`, with retained design/code context. Keep the host running for at least one six-second interval and confirm a `CSharp` scheduled result is saved without printing its answer into the conversation. Compare JSON logs and spans for both sources: request IDs, selected agent, reason category, model IDs, durations, terminal status, and supplied-only usage must agree; scheduled records must also carry `JobId=csharp-demo` and fresh session/request IDs.
+
+Inspect the saved file at the path reported in the notification (optionally with `jq . <path>`). Require a complete answer, `Completed` status, routing metadata, and fresh session ID distinct from the interactive session and other occurrences. Verify it contains no unrelated interactive history; combine this live inspection with the independent offline isolation tests rather than treating an absence of echoed text as proof of isolation. Exit with `/exit` and demonstrate unattended operation with the same job configuration:
+
+```sh
+Diagnostics__ConsoleTracing=true dotnet run --project src/Orchestrator.Poc -- --scheduled-only
+```
+
+Wait for a saved result, inspect it, and stop with Ctrl+C. Record deployment/access evidence, direct request, live evaluation report, domain/context responses, scheduled JSON, comparable diagnostics, and independent test outcomes in the [progress tracker](.docs/stories/PROGRESS.md). All plan acceptance gates must pass before checking Phase 7 complete. Do not commit credentials or sensitive generated answers.

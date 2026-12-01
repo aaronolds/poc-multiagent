@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Orchestrator.Poc.Configuration;
+using Orchestrator.Poc.Diagnostics;
 using Orchestrator.Poc.Orchestration;
 
 namespace Orchestrator.Poc.Scheduling;
@@ -66,6 +67,7 @@ public sealed class ScheduledPromptWorker(
 
     private async Task RunOccurrenceAsync(ExecutionRequest request, CancellationToken stoppingToken)
     {
+        using var activity = ExecutionDiagnostics.Start(request, "scheduled");
         DateTimeOffset startedAt = timeProvider.GetUtcNow();
         long started = timeProvider.GetTimestamp();
         ExecutionResult result;
@@ -86,6 +88,8 @@ public sealed class ScheduledPromptWorker(
         }
 
         await SaveAsync(result);
+        ExecutionDiagnostics.SetOutcome(activity, result.Status, result.ElapsedMs,
+            result.SelectedAgent, errorCode: result.ErrorCode);
     }
 
     private ExecutionResult TerminalResult(
@@ -111,18 +115,33 @@ public sealed class ScheduledPromptWorker(
 
     private async Task SaveAsync(ExecutionResult result)
     {
+        using var activity = ExecutionDiagnostics.Start(new ExecutionRequest
+        {
+            RequestId = result.RequestId,
+            Source = result.Source,
+            SessionId = result.SessionId,
+            JobId = result.JobId,
+            Prompt = ""
+        }, "scheduled.persist");
         // Shutdown cancels model work, not the best-effort write of its terminal outcome.
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try
         {
             string path = await store.SaveAsync(result, timeout.Token).WaitAsync(timeout.Token);
-            logger.LogInformation("Scheduled job {JobId}, request {RequestId}: {Status}. Saved to {ResultPath}.",
-                result.JobId, result.RequestId, result.Status, path);
+            ExecutionDiagnostics.SetOutcome(activity, result.Status, result.ElapsedMs,
+                result.SelectedAgent, errorCode: result.ErrorCode);
+            logger.LogInformation("Scheduled job {JobId}, request {RequestId}, source {Source}: {Status}, " +
+                "{ElapsedMs} ms, agent {SelectedAgent}, error {ErrorCode}. Saved to {ResultPath}.",
+                result.JobId, result.RequestId, result.Source, result.Status, result.ElapsedMs,
+                result.SelectedAgent, result.ErrorCode, path);
         }
         catch (Exception)
         {
-            logger.LogError("Scheduled result could not be saved for job {JobId}, request {RequestId}, status {Status}.",
-                result.JobId, result.RequestId, result.Status);
+            ExecutionDiagnostics.SetOutcome(activity, ExecutionStatus.Failed, result.ElapsedMs,
+                result.SelectedAgent, errorCode: "PersistenceFailure");
+            logger.LogError("Scheduled result could not be saved for job {JobId}, request {RequestId}, " +
+                "source {Source}, status {Status}, {ElapsedMs} ms, error {ErrorCode}.",
+                result.JobId, result.RequestId, result.Source, result.Status, result.ElapsedMs, "PersistenceFailure");
         }
     }
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using Orchestrator.Poc.Agents;
 using Orchestrator.Poc.Configuration;
+using Orchestrator.Poc.Diagnostics;
 using Orchestrator.Poc.Models;
 
 namespace Orchestrator.Poc.Orchestration;
@@ -12,12 +13,22 @@ public sealed class ExecutionOrchestrator(
     SpecialistRegistry registry,
     AgentModelRequest modelRequest,
     IOptions<ModelOptions> options,
-    SessionHistory history) : IExecutionOrchestrator
+    SessionHistory history,
+    ExecutionDiagnostics? diagnostics = null) : IExecutionOrchestrator
 {
     public async Task<ExecutionResult> ExecuteAsync(ExecutionRequest request)
     {
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         long started = Stopwatch.GetTimestamp();
+        ExecutionDiagnostics telemetry = diagnostics ?? ExecutionDiagnostics.None;
+        using var scope = telemetry.BeginScope(request);
+        using var activity = ExecutionDiagnostics.Start(request, "execution");
+        Activity? routerActivity = null;
+        Activity? specialistActivity = null;
+        long? routerStarted = null;
+        long? specialistStarted = null;
+        long? routerElapsed = null;
+        long? specialistElapsed = null;
         RoutingDecision? decision = null;
         ModelUsage? routerUsage = null;
         ModelUsage? specialistUsage = null;
@@ -41,9 +52,20 @@ public sealed class ExecutionOrchestrator(
                 .. request.Context.Select(message => message.Clone()),
                 new(ChatRole.User, request.Prompt)
             ];
+            routerStarted = Stopwatch.GetTimestamp();
+            routerActivity = ExecutionDiagnostics.Start(request, "router");
+            routerUsage = new ModelUsage(options.Value.Router!.DeploymentName);
             RoutingResult route = await router.RouteAsync(messages, request.Cancellation);
-            routerUsage = route.Usage;
+            routerUsage = route.Usage ?? routerUsage;
             decision = route.Decision;
+            routerElapsed = (long)Stopwatch.GetElapsedTime(routerStarted.Value).TotalMilliseconds;
+            telemetry.CompleteStage(routerActivity, request, "router",
+                decision is not null
+                    ? decision.RequiresClarification ? ExecutionStatus.ClarificationRequired : ExecutionStatus.Completed
+                    : route.ErrorCode == "Cancelled" ? ExecutionStatus.Cancelled : ExecutionStatus.Failed,
+                routerElapsed.Value, routerUsage, decision, route.ErrorCode);
+            routerActivity?.Dispose();
+            routerActivity = null;
             if (decision is null)
             {
                 return Finish(route.ErrorCode == "Cancelled" ? ExecutionStatus.Cancelled : ExecutionStatus.Failed,
@@ -63,6 +85,8 @@ public sealed class ExecutionOrchestrator(
 
             ModelSettings settings = options.Value.Specialist;
             specialistUsage = new ModelUsage(settings.DeploymentName);
+            specialistStarted = Stopwatch.GetTimestamp();
+            specialistActivity = ExecutionDiagnostics.Start(request, "specialist");
             // Do not replay a specialist invocation: its first outcome is the outcome for this request.
             var response = await modelRequest.RunAsync(
                 specialist, messages, settings, request.Cancellation, retryTransientFailures: false);
@@ -82,13 +106,29 @@ public sealed class ExecutionOrchestrator(
 
         ExecutionResult Finish(ExecutionStatus status, string text, string? errorCode = null)
         {
+            if (routerStarted.HasValue && !routerElapsed.HasValue)
+            {
+                routerElapsed = (long)Stopwatch.GetElapsedTime(routerStarted.Value).TotalMilliseconds;
+                telemetry.CompleteStage(routerActivity, request, "router", status, routerElapsed.Value,
+                    routerUsage, decision, errorCode);
+                routerActivity?.Dispose();
+            }
+
+            if (specialistStarted.HasValue)
+            {
+                specialistElapsed = (long)Stopwatch.GetElapsedTime(specialistStarted.Value).TotalMilliseconds;
+                telemetry.CompleteStage(specialistActivity, request, "specialist", status, specialistElapsed.Value,
+                    specialistUsage, decision, errorCode);
+                specialistActivity?.Dispose();
+            }
+
             if (request.Source == InvocationSource.Interactive &&
                 status is ExecutionStatus.Completed or ExecutionStatus.ClarificationRequired)
             {
                 history.AppendExchange(request.SessionId, request.Prompt, text);
             }
 
-            return new ExecutionResult
+            var result = new ExecutionResult
             {
                 RequestId = request.RequestId,
                 Source = request.Source,
@@ -102,11 +142,15 @@ public sealed class ExecutionOrchestrator(
                 StartedAtUtc = startedAt,
                 CompletedAtUtc = DateTimeOffset.UtcNow,
                 ElapsedMs = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                RouterElapsedMs = routerElapsed,
+                SpecialistElapsedMs = specialistElapsed,
                 RouterUsage = routerUsage,
                 SpecialistUsage = specialistUsage,
                 ErrorCode = errorCode,
                 ErrorMessage = errorCode is null ? null : text
             };
+            telemetry.CompleteExecution(activity, result);
+            return result;
         }
     }
 }

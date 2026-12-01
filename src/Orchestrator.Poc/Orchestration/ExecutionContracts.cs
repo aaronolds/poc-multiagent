@@ -57,6 +57,8 @@ public sealed record ExecutionResult
     public required DateTimeOffset StartedAtUtc { get; init; }
     public required DateTimeOffset CompletedAtUtc { get; init; }
     public required long ElapsedMs { get; init; }
+    public long? RouterElapsedMs { get; init; }
+    public long? SpecialistElapsedMs { get; init; }
     public ModelUsage? RouterUsage { get; init; }
     public ModelUsage? SpecialistUsage { get; init; }
     public string? ErrorCode { get; init; }
